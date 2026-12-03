@@ -3,13 +3,13 @@ from drafter import *
 from dataclasses import dataclass
 import random
 
-COLORS = ["Turquoise", "Magenta ", "Saffron ", "Jade"]
-VALUES = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
+SUITS = ["Hearts", "Spades", "Diamonds", "Clubs"]
+VALUES = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
 
 @dataclass
 class Card:
-    """ a card with a color and a number that is given to each player"""
-    color: str
+    """A playing card with a suit and a value."""
+    suit: str
     value: str
 
 @dataclass
@@ -25,25 +25,26 @@ class State:
     message: str
     game_over: bool
     winner: str
+
 def empty_state() -> State:
     """Create an empty state before a game starts."""
     return State("", "", [], [], [], [], 1, "", False, "")
 
 def card_label(card: Card) -> str:
     """Return a readable name for a card."""
-    return card.color + " " + card.value
+    return card.value + " of " + card.suit
 
 def make_deck() -> list[Card]:
-    """Create one card for every color and number and shuffle the deck."""
+    """Create one card for every suit and value, then shuffle the deck."""
     deck = []
-    for color in COLORS:
+    for suit in SUITS:
         for value in VALUES:
-            deck.append(Card(color, value))
+            deck.append(Card(suit, value))
     random.shuffle(deck)
     return deck
 
 def current_hand(state: State) -> list[Card]:
-    """Return the hand to the player whose turn it is."""
+    """Return the hand of the player whose turn it is."""
     if state.current_player == 1:
         return state.player1_hand
     return state.player2_hand
@@ -55,31 +56,31 @@ def current_name(state: State) -> str:
     return state.player2_name
 
 def can_play(card: Card, top_card: Card) -> bool:
-    """A card can be played when its color or number matches the top card."""
-    return card.color == top_card.color or card.value == top_card.value
+    """A card can be played if its suit or its value matches the top card."""
+    return card.suit == top_card.suit or card.value == top_card.value
 
 def switch_player(state: State) -> None:
-    """Switch to the next players turn."""
+    """Switch to the other player's turn."""
     if state.current_player == 1:
         state.current_player = 2
     else:
         state.current_player = 1
 
 def refill_draw_pile(state: State) -> None:
-    """Puts shuffled used cards back into pile."""
+    """If the draw pile is empty, shuffle the old discards back into it."""
     if len(state.draw_pile) == 0 and len(state.discard_pile) > 1:
         top_card = state.discard_pile.pop()
         state.draw_pile = state.discard_pile
         state.discard_pile = [top_card]
         random.shuffle(state.draw_pile)
-       
+
 @route
 def index(state: State) -> Page:
     """Show the home page and links to the other parts of the site."""
     return Page(state, [
-        Header("EXOTIC UNO"),
-        "Enjoy playing EXOTIC UNO with your friends!\n",
-        "Play and see if you can be the ultimate champion! \n",
+        Header("SUIT MATCH"),
+        "Match the suit or the number and be the first one out of cards!\n",
+        "Play with a friend and see who is the champion.\n",
         Button("Start a Game", "setup_page"),
         Button("How to Play", "rules_page")
     ])
@@ -102,7 +103,7 @@ def setup_page(state: State) -> Page:
 @route
 def start_game(state: State, player1_name: str,
                player2_name: str) -> Page:
-    """Deals the cards to the players and starts the game."""
+    """Deal the cards to the players and start the game."""
     if player1_name.strip() == "":
         player1_name = "Player 1"
     if player2_name.strip() == "":
@@ -115,7 +116,7 @@ def start_game(state: State, player1_name: str,
     state.player1_hand = []
     state.player2_hand = []
 
-    for _ in range(5):
+    for _ in range(7):
         state.player1_hand.append(deck.pop())
         state.player2_hand.append(deck.pop())
 
@@ -129,16 +130,9 @@ def start_game(state: State, player1_name: str,
 
 @route
 def game_page(state: State) -> Page:
-    """Show the top card, current player's cards, and game controls."""
+    """Show the top card, the current player's cards, and the controls."""
     if state.game_over:
         return winner_page(state)
-
-    if len(state.discard_pile) == 0:
-        return Page(state, [
-            Header("Game Error"),
-            "There is no card in the discard pile.",
-            Button("Back to Home", "index")
-        ])
 
     hand = current_hand(state)
     top_card = state.discard_pile[-1]
@@ -152,7 +146,7 @@ def game_page(state: State) -> Page:
         card_lines.append(option)
 
     content = [
-        Header("EXOTIC UNO"),
+        Header("SUIT MATCH"),
         state.message + "\n",
         "It is " + current_name(state) + "'s turn.\n",
         "Top card: " + card_label(top_card) + "\n",
@@ -209,14 +203,10 @@ def play_card(state: State, selected_card: str) -> Page:
         state.message = (
             current_name(state) + " played " + card_label(played_card) + "."
         )
-
         switch_player(state)
         return game_page(state)
-
     else:
-        state.message = (
-            "That card does not match. Choose another card or draw."
-        )
+        state.message = "That card does not match. Choose another card or draw."
         return game_page(state)
 
 @route
@@ -238,33 +228,33 @@ def draw_card(state: State) -> Page:
 def rules_page(state: State) -> Page:
     """Explain the rules of the game."""
     return Page(state, [
-        Header("How to Play EXOTIC UNO"),
+        Header("How to Play SUIT MATCH"),
         "1. This is a two player game played on the same device.\n",
-        "2. Each player starts with five random cards distrubuted from the deck.\n",
-        "3. Each player will take turns placing their cards down that correspond to the card on top of the deck.\n",
-        "4. If you do not have a vaild card that can be played you must choose a card from the deck pile. After this your turn ends.\n",
-        "5. If your card does not match, the game shows an error and it stays your turn until you place a valid card down.\n",
-        "6. The first player to get rid of every card in their hand wins the game!\n",
-        "Our UNO version uses number cards only that does not include Skip, Reverse, Draw Two, or Wild cards.\n",
+        "2. The deck has four suits (Hearts, Spades, Diamonds, Clubs) with the values 1-10, J, Q, and K.\n",
+        "3. Each player starts with seven cards.\n",
+        "4. On your turn, play a card that matches the suit or the value of the top card.\n",
+        "5. If you do not have a card you can play, you must draw one card. After this your turn ends.\n",
+        "6. If you pick a card that does not match, the game shows an error and it stays your turn.\n",
+        "7. The first player to get rid of every card in their hand wins the game!\n",
+        "This version has no special cards.\n",
         Button("Back to Game", "game_page"),
         Button("Home", "index")
     ])
 
 @route
 def winner_page(state: State) -> Page:
-    """Displays who won the game."""
+    """Display who won the game."""
     return Page(state, [
         Header("We have a winner!"),
         "The winner is " + state.winner + "!\n",
-        "Congratulations! You're the ultimate UNO Champion! \n",
+        "Congratulations, you are the champion!\n",
         Button("Play Again", "reset_game"),
         Button("Home", "index")
     ])
 
-
 @route
 def reset_game(state: State) -> Page:
-    """Clears the old game and returns you to the main page."""
+    """Clear the old game and go back to the setup page."""
     state.player1_name = ""
     state.player2_name = ""
     state.player1_hand = []
@@ -277,35 +267,36 @@ def reset_game(state: State) -> Page:
     state.winner = ""
     return setup_page(state)
 
-assert can_play(Card("Red", "2"), Card("Red", "7"))
-assert can_play(Card("Blue", "7"), Card("Red", "7"))
-assert not can_play(Card("Blue", "2"), Card("Red", "7"))
-assert len(make_deck()) == 40
+assert can_play(Card("Hearts", "2"), Card("Hearts", "7"))
+assert can_play(Card("Spades", "7"), Card("Hearts", "7"))
+assert not can_play(Card("Spades", "2"), Card("Hearts", "7"))
+assert can_play(Card("Clubs", "K"), Card("Clubs", "J"))
+assert len(make_deck()) == 52
 
 test_state = empty_state()
 start_game(test_state, "Alex", "Sam")
 assert test_state.player1_name == "Alex"
 assert test_state.player2_name == "Sam"
-assert len(test_state.player1_hand) == 5
-assert len(test_state.player2_hand) == 5
+assert len(test_state.player1_hand) == 7
+assert len(test_state.player2_hand) == 7
 assert len(test_state.discard_pile) == 1
 
 test_play_state = State(
     "Alex", "Sam",
-    [Card("Red", "2")],
-    [Card("Blue", "3")],
+    [Card("Hearts", "2")],
+    [Card("Spades", "3")],
     [],
-    [Card("Red", "1")],
+    [Card("Hearts", "1")],
     1, "", False, ""
 )
-play_card(test_play_state, "0 - Red 2")
+play_card(test_play_state, "0 - 2 of Hearts")
 assert test_play_state.game_over
 assert test_play_state.winner == "Alex"
 
 test_draw_state = State(
     "Alex", "Sam",
-    [], [], [Card("Green", "4")],
-    [Card("Red", "1")],
+    [], [], [Card("Clubs", "4")],
+    [Card("Hearts", "1")],
     1, "", False, ""
 )
 draw_card(test_draw_state)
